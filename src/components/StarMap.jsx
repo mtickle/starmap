@@ -29,12 +29,85 @@ const getStarTooltip = (star) => {
     };
 };
 
+const AsteroidBeltCard = ({ belt, onClose, onLaunchProbe }) => {
+  return (
+    <div className="absolute bottom-6 right-6 w-80 bg-gray-950 border border-amber-600/60 p-4 rounded font-mono text-xs text-gray-300 shadow-2xl z-50">
+      <div className="flex justify-between items-start border-b border-gray-800 pb-2 mb-3">
+        <div>
+          <div className="text-[10px] text-amber-500 uppercase tracking-widest">Deep-Space Prospecting Claim</div>
+          <div className="text-white font-bold text-sm">{belt.name}</div>
+        </div>
+        <button onClick={onClose} className="text-gray-500 hover:text-white">✕</button>
+      </div>
+
+      <div className="space-y-2 mb-4">
+        <div className="flex justify-between"><span className="text-gray-500">Grid Sector:</span> <span>X:{belt.coordinates.x} Y:{belt.coordinates.y}</span></div>
+        <div className="flex justify-between"><span className="text-gray-500">Classification:</span> <span style={{ color: belt.color }}>{belt.classification}</span></div>
+        <div className="flex justify-between"><span className="text-gray-500">Primary Yield:</span> <span className="text-white">{belt.primaryYield}</span></div>
+        <div className="flex justify-between"><span className="text-gray-500">Debris Density:</span> <span>{belt.density} (~{belt.asteroidCount} bodies)</span></div>
+        <div className="flex justify-between"><span className="text-gray-500">Hazard Level:</span> <span className="text-red-400">{'⚠'.repeat(belt.hazardRating)} ({belt.hazardRating}/5)</span></div>
+      </div>
+
+      <button 
+        onClick={() => onLaunchProbe(belt)}
+        className="w-full bg-amber-950/60 border border-amber-600/80 hover:bg-amber-900/80 text-amber-200 py-2 rounded font-bold uppercase tracking-wider transition-colors"
+      >
+        Deploy Prospecting Drone
+      </button>
+    </div>
+  );
+};
+
+
+// Deterministic hash for coordinate-based generation
+function getCoordinateHash(x, y, salt = 1) {
+    let n = Math.sin(x * 12.9898 + y * 78.233 + salt) * 43758.5453123;
+    return n - Math.floor(n);
+}
+
+const BELT_PREFIXES = ["Acheron", "Vexth", "Kallisto", "Orion", "Tethys", "Nereid", "Solion", "Hesperus"];
+const BELT_TYPES = [
+    { type: "Ice-Rich", yield: "Hydrogen / Water Ice", color: "#38bdf8", density: "Sparse" },
+    { type: "Silicate", yield: "Quartz / Silicon / Minerals", color: "#94a3b8", density: "Moderate" },
+    { type: "Ore-Rich", yield: "Iron / Titanium / Platinum", color: "#f59e0b", density: "Dense" },
+    { type: "Volatile Dust", yield: "Rare Isotopes / Gas", color: "#ec4899", density: "Hazardous Cloud" }
+];
+
+function getAsteroidBeltForSector(x, y) {
+    // 25% chance for an empty sector to contain an asteroid belt
+    const existenceRoll = getCoordinateHash(x, y, 999);
+    if (existenceRoll > 0.25) return null;
+
+    const nameRoll = getCoordinateHash(x, y, 101);
+    const typeRoll = getCoordinateHash(x, y, 202);
+    const sizeRoll = getCoordinateHash(x, y, 303);
+
+    const prefix = BELT_PREFIXES[Math.floor(nameRoll * BELT_PREFIXES.length)];
+    const suffixNum = Math.floor(getCoordinateHash(x, y, 404) * 899 + 100);
+    const beltType = BELT_TYPES[Math.floor(typeRoll * BELT_TYPES.length)];
+
+    return {
+        id: `belt_${x}_${y}`,
+        name: `${prefix}-${suffixNum} Belt`,
+        coordinates: { x, y },
+        classification: beltType.type,
+        primaryYield: beltType.yield,
+        density: beltType.density,
+        color: beltType.color,
+        asteroidCount: Math.floor(sizeRoll * 400 + 80),
+        hazardRating: Math.floor(getCoordinateHash(x, y, 505) * 5) + 1,
+        worldX: x * 100,
+        worldY: y * 100
+    };
+}
+
 const StarMap = () => {
     // --- STATE MANAGEMENT ---
     const [offsetX, setOffsetX] = useState(0);
     const [offsetY, setOffsetY] = useState(0);
     const [scale, setScale] = useState(1);
     const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+    
 
     // --- FILTER STATE ---
     const [filters, setFilters] = useState({
@@ -106,6 +179,7 @@ const StarMap = () => {
     const [isDragging, setIsDragging] = useState(false);
     const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
     const [showSystemMap, setShowSystemMap] = useState(false);
+    
 
     // --- REFS ---
     const canvasRef = useRef(null);
@@ -157,6 +231,8 @@ const StarMap = () => {
         offsetY, setOffsetY, scale, setScale, setHoveredStar
     });
 
+const [activeBelt, setActiveBelt] = useState(null); // Add this state at the top with your other states
+
     const handleClick = useCallback((e) => {
         if (isDragging) return;
 
@@ -165,33 +241,47 @@ const StarMap = () => {
             Math.pow(e.clientY - dragStart.rawY, 2)
         );
 
-        if (dragDistance > 5) {
-            return; // Abort the click, the user was dragging the map
-        }
+        if (dragDistance > 5) return;
 
         const canvas = canvasRef.current;
         const rect = canvas.getBoundingClientRect();
         const mouseX = (e.clientX - rect.left - canvas.width / 2 - offsetX) / scale;
         const mouseY = (e.clientY - rect.top - canvas.height / 2 - offsetY) / scale;
 
+        // 1. Check if a star was clicked
         const clickedStar = stars.find(star => {
             const dx = mouseX - star.x;
             const dy = mouseY - star.y;
             return Math.sqrt(dx * dx + dy * dy) < star.size + 4 / scale;
         });
 
-        if (!clickedStar) return;
+        if (clickedStar) {
+            setActiveSystem(clickedStar.fullData);
+            setShowSystemMap(true);
 
-        setActiveSystem(clickedStar.fullData);
-        setShowSystemMap(true);
-
-        const visited = JSON.parse(localStorage.getItem('visitedStars') || '[]');
-        if (!visited.includes(clickedStar.id)) {
-            visited.push(clickedStar.id);
-            localStorage.setItem('visitedStars', JSON.stringify(visited));
+            const visited = JSON.parse(localStorage.getItem('visitedStars') || '[]');
+            if (!visited.includes(clickedStar.id)) {
+                visited.push(clickedStar.id);
+                localStorage.setItem('visitedStars', JSON.stringify(visited));
+            }
+            return;
         }
-    }, [isDragging, offsetX, offsetY, scale, stars]);
 
+        // 2. Check if an asteroid belt was clicked in visible sectors
+        const GRID_SPACING = 100;
+        const clickedGridX = Math.round(mouseX / GRID_SPACING);
+        const clickedGridY = Math.round(mouseY / GRID_SPACING);
+        
+        const belt = getAsteroidBeltForSector(clickedGridX, clickedGridY);
+        if (belt) {
+            const dx = mouseX - belt.worldX;
+            const dy = mouseY - belt.worldY;
+            // If click is within ~20 units of the belt center
+            if (Math.sqrt(dx * dx + dy * dy) < 22 / scale) {
+                setActiveBelt(belt);
+            }
+        }
+    }, [isDragging, offsetX, offsetY, scale, stars, dragStart]);
     // --- NAVIGATION LOGIC ---
     const animatePanTo = (targetX, targetY, duration = 1800) => {
         if (panAnimationRef.current) cancelAnimationFrame(panAnimationRef.current);
@@ -238,6 +328,7 @@ const StarMap = () => {
         }
     };
     // --- DRAWING LOGIC ---
+// --- DRAWING LOGIC ---
     const drawScene = useCallback(() => {
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -252,6 +343,7 @@ const StarMap = () => {
         ctx.fillStyle = backgroundGradient;
         ctx.fillRect(0, 0, width, height);
 
+        // Background stars & nebula rendering...
         backgroundStars.current.forEach((star, idx) => {
             const depthSpeed = idx % 2 === 0 ? 0.05 : 0.15;
             const px = ((star.x + offsetX * depthSpeed) % width + width) % width;
@@ -280,12 +372,59 @@ const StarMap = () => {
         const visited = JSON.parse(localStorage.getItem('visitedStars') || '[]');
         const home = JSON.parse(localStorage.getItem('homeSystem') || '{}');
 
-        stars.forEach((star) => {
-            const minX = (-width / 2 - offsetX) / scale - 30;
-            const maxX = (width / 2 - offsetX) / scale + 30;
-            const minY = (-height / 2 - offsetY) / scale - 30;
-            const maxY = (height / 2 - offsetY) / scale + 30;
+        // Viewport culling bounds
+        const minX = (-width / 2 - offsetX) / scale - 30;
+        const maxX = (width / 2 - offsetX) / scale + 30;
+        const minY = (-height / 2 - offsetY) / scale - 30;
+        const maxY = (height / 2 - offsetY) / scale + 30;
 
+        // --- RENDER ASTEROID BELTS IN EMPTY SECTORS ---
+        const GRID_SPACING = 100;
+        const minGridX = Math.floor(minX / GRID_SPACING) - 1;
+        const maxGridX = Math.ceil(maxX / GRID_SPACING) + 1;
+        const minGridY = Math.floor(minY / GRID_SPACING) - 1;
+        const maxGridY = Math.ceil(maxY / GRID_SPACING) + 1;
+
+        for (let gx = minGridX; gx <= maxGridX; gx++) {
+            for (let gy = minGridY; gy <= maxGridY; gy++) {
+                // Skip if a star already occupies this grid sector coordinate
+                const hasStar = stars.some(s => Math.round(s.x / GRID_SPACING) === gx && Math.round(s.y / GRID_SPACING) === gy);
+                if (hasStar) continue;
+
+                const belt = getAsteroidBeltForSector(gx, gy);
+                if (belt) {
+                    ctx.save();
+                    ctx.strokeStyle = belt.color;
+                    ctx.lineWidth = 1 / scale;
+
+                    // Draw outer dashed ring if zoomed in enough
+                    if (scale > 0.35) {
+                        ctx.setLineDash([3 / scale, 4 / scale]);
+                        ctx.beginPath();
+                        ctx.arc(belt.worldX, belt.worldY, 16, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+
+                    // Draw core marker dot
+                    ctx.fillStyle = belt.color;
+                    ctx.beginPath();
+                    ctx.arc(belt.worldX, belt.worldY, 3 / scale, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Optional label when zoomed in close
+                    if (scale > 0.7) {
+                        ctx.fillStyle = '#9ca3af';
+                        ctx.font = `${11 / scale}px Courier New, monospace`;
+                        ctx.textAlign = 'center';
+                        ctx.fillText(belt.name, belt.worldX, belt.worldY - 20 / scale);
+                    }
+                    ctx.restore();
+                }
+            }
+        }
+
+        // --- RENDER STARS ---
+        stars.forEach((star) => {
             if (star.x < minX || star.x > maxX || star.y < minY || star.y > maxY) {
                 return;
             }
@@ -329,7 +468,6 @@ const StarMap = () => {
         ctx.restore();
 
     }, [stars, offsetX, offsetY, scale, hoveredStar]);
-
     // --- STABLE ANIMATION LOOP REF ---
     const drawSceneRef = useRef(drawScene);
     useEffect(() => {
@@ -424,6 +562,18 @@ const StarMap = () => {
                         onClose={() => setShowSystemMap(false)}
                     />
                 </div>
+            )}
+
+{activeBelt && (
+                <AsteroidBeltCard
+                    belt={activeBelt}
+                    onClose={() => setActiveBelt(null)}
+                    onLaunchProbe={(beltData) => {
+                        console.log("Launched probe to:", beltData.name);
+                        // Add your drone launch / resource collection logic here later!
+                        setActiveBelt(null);
+                    }}
+                />
             )}
         </div>
     );
