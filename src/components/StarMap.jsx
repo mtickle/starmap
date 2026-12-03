@@ -95,6 +95,7 @@ function getGalaxiesInViewport(minX, maxX, minY, maxY) {
       const offsetY = (getMacroHash(wx, wy, 999) - 0.5) * 350;
       const worldX = wx + offsetX;
       const worldY = wy + offsetY;
+      const seed = Math.abs(Math.round(worldX * 31 + worldY * 73)) + 1;
 
       const isRogue = getMacroHash(worldX, worldY, 303) < 0.15;
       const archetypeIdx = Math.floor(
@@ -124,6 +125,7 @@ function getGalaxiesInViewport(minX, maxX, minY, maxY) {
       galaxies.push({
         id: `galaxy_${Math.round(worldX)}_${Math.round(worldY)}`,
         name,
+        seed,
         archetype: anomaly ? anomaly.type : archetype.type,
         description: anomaly
           ? `Hazard: ${anomaly.name}`
@@ -854,11 +856,11 @@ const StarMap = () => {
         onFilterChange={setFilters}
         onResetFilters={handleResetFilters}
         viewMode={viewMode}
-        currentGalaxy={currentGalaxy} // <--- Pass it down here
         onToggleUniverseView={() => {
           setViewMode((prev) => (prev === "UNIVERSE" ? "SECTOR" : "UNIVERSE"));
         }}
         onReturnHome={() => {
+          // Home Galaxy button action: warp home or center home galaxy
           const homeBaseGalaxy = {
             id: "galaxy_home",
             seed: 42,
