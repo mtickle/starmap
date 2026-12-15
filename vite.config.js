@@ -14,6 +14,8 @@ export default defineConfig({
       manifest: {
         name: "starmap",
         short_name: "starmap",
+        start_url: "./",
+        scope: "./",
         theme_color: "#0f172a",
         background_color: "#0f172a",
         display: "standalone",
