@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   loadSupabaseTextures,
   subscribeToTextures,
@@ -7,9 +6,10 @@ import {
   loadStationTextures,
   subscribeToStationTextures,
 } from "@utils/stationTextures.js";
+import { useEffect, useState } from "react";
 import OrbitalMap from "./OrbitalMap";
-import UnifiedPlanetCard from "./UnifiedPlanetCard";
 import StationCard from "./StationCard";
+import UnifiedPlanetCard from "./UnifiedPlanetCard";
 
 // ==========================================
 // COMPONENT: Main Viewer Wrapper
@@ -255,37 +255,41 @@ const StarSystemViewer = ({ activeSystem, onClose }) => {
       <div className="flex bg-gray-900 border border-gray-700 rounded-lg p-1 w-fit mb-6">
         <button
           onClick={() => setActiveTab("planets")}
-          className={`px-5 py-1.5 text-sm font-semibold rounded uppercase tracking-wider transition-colors ${activeTab === "planets"
-            ? "bg-gray-700 text-white"
-            : "text-gray-500 hover:text-gray-300"
-            }`}
+          className={`px-5 py-1.5 text-sm font-semibold rounded uppercase tracking-wider transition-colors ${
+            activeTab === "planets"
+              ? "bg-gray-700 text-white"
+              : "text-gray-500 hover:text-gray-300"
+          }`}
         >
           Planets ({activeSystem.planets?.length || 0})
         </button>
         <button
           onClick={() => setActiveTab("stations")}
-          className={`px-5 py-1.5 text-sm font-semibold rounded uppercase tracking-wider transition-colors ${activeTab === "stations"
-            ? "bg-gray-700 text-white"
-            : "text-gray-500 hover:text-gray-300"
-            }`}
+          className={`px-5 py-1.5 text-sm font-semibold rounded uppercase tracking-wider transition-colors ${
+            activeTab === "stations"
+              ? "bg-gray-700 text-white"
+              : "text-gray-500 hover:text-gray-300"
+          }`}
         >
           Stations ({activeSystem.stations?.length || 0})
         </button>
         <button
           onClick={() => setActiveTab("map")}
-          className={`px-5 py-1.5 text-sm font-semibold rounded uppercase tracking-wider transition-colors ${activeTab === "map"
-            ? "bg-gray-700 text-white"
-            : "text-gray-500 hover:text-gray-300"
-            }`}
+          className={`px-5 py-1.5 text-sm font-semibold rounded uppercase tracking-wider transition-colors ${
+            activeTab === "map"
+              ? "bg-gray-700 text-white"
+              : "text-gray-500 hover:text-gray-300"
+          }`}
         >
           System Map
         </button>
         <button
           onClick={() => setActiveTab("data")}
-          className={`px-5 py-1.5 text-sm font-semibold rounded uppercase tracking-wider transition-colors ${activeTab === "data"
-            ? "bg-gray-700 text-white"
-            : "text-gray-500 hover:text-gray-300"
-            }`}
+          className={`px-5 py-1.5 text-sm font-semibold rounded uppercase tracking-wider transition-colors ${
+            activeTab === "data"
+              ? "bg-gray-700 text-white"
+              : "text-gray-500 hover:text-gray-300"
+          }`}
         >
           Data
         </button>
@@ -301,7 +305,7 @@ const StarSystemViewer = ({ activeSystem, onClose }) => {
                 No planetary bodies detected in this system.
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-6 items-start">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                 {activeSystem.planets.map((planet, idx) => (
                   <UnifiedPlanetCard
                     key={`${planet.planetId || idx}-${textureTick}`}
@@ -338,7 +342,7 @@ const StarSystemViewer = ({ activeSystem, onClose }) => {
         {activeTab === "map" && (
           <section className="flex flex-col gap-4">
             {(!activeSystem.planets || activeSystem.planets.length === 0) &&
-              (!activeSystem.stations || activeSystem.stations.length === 0) ? (
+            (!activeSystem.stations || activeSystem.stations.length === 0) ? (
               <div className="p-8 text-center text-gray-500 bg-gray-800 rounded-lg border border-gray-700 border-dashed">
                 Orbital topology unavailable (no bodies or stations detected).
               </div>
